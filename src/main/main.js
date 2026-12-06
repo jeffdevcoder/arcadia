@@ -130,6 +130,76 @@ function launch(exe, args) {
 }
 
 // ---------------------------------------------------------------------------
+// Atualizações: consulta a última release publicada no GitHub
+// ---------------------------------------------------------------------------
+const GITHUB_REPO = 'jeffdevcoder/arcadia';
+
+function parseVersion(v) {
+  return String(v || '')
+    .replace(/^v/i, '')
+    .split('-')[0]
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+}
+
+function isNewer(latest, current) {
+  const a = parseVersion(latest);
+  const b = parseVersion(current);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] || 0;
+    const y = b[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+// Arquivos da release que servem para este sistema, na ordem de preferência
+function assetsForPlatform(assets) {
+  const pick = (test, label) =>
+    assets.filter((a) => test(a.name.toLowerCase())).map((a) => ({ label, name: a.name, url: a.browser_download_url, size: a.size }));
+  if (process.platform === 'win32') {
+    return [
+      ...pick((n) => n.endsWith('-windows-setup.exe'), 'Instalador (.exe)'),
+      ...pick((n) => n.endsWith('-windows-portable.exe'), 'Portátil (.exe)')
+    ];
+  }
+  if (process.platform === 'darwin') {
+    const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+    return pick((n) => n.endsWith(`-mac-${arch}.dmg`), `macOS ${arch === 'arm64' ? 'Apple Silicon' : 'Intel'} (.dmg)`);
+  }
+  return [
+    ...pick((n) => n.endsWith('.deb'), 'Ubuntu/Debian (.deb)'),
+    ...pick((n) => n.endsWith('.appimage'), 'AppImage')
+  ];
+}
+
+async function checkUpdate() {
+  const current = app.getVersion();
+  try {
+    const res = await net.fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Arcadia-Launcher' }
+    });
+    if (res.status === 404) return { ok: true, current, latest: current, hasUpdate: false };
+    if (!res.ok) return { ok: false, current, error: `GitHub respondeu ${res.status}.` };
+    const rel = await res.json();
+    const latest = String(rel.tag_name || '').replace(/^v/i, '');
+    return {
+      ok: true,
+      current,
+      latest,
+      hasUpdate: isNewer(latest, current),
+      name: rel.name || `v${latest}`,
+      notes: rel.body || '',
+      page: rel.html_url,
+      publishedAt: rel.published_at,
+      assets: assetsForPlatform(rel.assets || [])
+    };
+  } catch (err) {
+    return { ok: false, current, error: 'Sem conexão com o GitHub.' };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Janela
 // ---------------------------------------------------------------------------
 function createWindow() {
@@ -209,6 +279,7 @@ function registerIpc() {
 
   ipcMain.handle('info', () => ({
     platform: process.platform,
+    version: app.getVersion(),
     dataDir: DATA_DIR
   }));
 
@@ -272,6 +343,13 @@ function registerIpc() {
     const emu = lib.emulators.find((x) => x.id === emuId);
     if (!emu) return { ok: false, error: 'Emulador não encontrado.' };
     return launch(emu.path, []);
+  });
+
+  ipcMain.handle('update:check', () => checkUpdate());
+
+  // Só abre links do GitHub (download da release / página da release)
+  ipcMain.handle('update:open', (_e, url) => {
+    if (typeof url === 'string' && url.startsWith('https://github.com/')) shell.openExternal(url);
   });
 
   ipcMain.handle('path:reveal', (_e, p) => {

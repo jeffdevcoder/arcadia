@@ -441,7 +441,7 @@ function selectedItem() {
 }
 
 function anyModalOpen() {
-  return $('#dlg-game').open || $('#dlg-emu').open;
+  return $('#dlg-game').open || $('#dlg-emu').open || $('#dlg-update').open;
 }
 
 function activate(kind, id) {
@@ -1075,6 +1075,64 @@ $('#btn-view').onclick = async () => {
   render();
   await save();
 };
+$('#btn-update').onclick = checkUpdate;
+
+// ---------------------------------------------------------------------------
+// Atualizações
+// ---------------------------------------------------------------------------
+function formatSize(bytes) {
+  if (!bytes) return '';
+  return (bytes / 1024 / 1024).toFixed(0) + ' MB';
+}
+
+async function checkUpdate() {
+  const btn = $('#btn-update');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.classList.add('loading');
+  try {
+    const res = await api.checkUpdate();
+    if (!res.ok) return toast(`Não foi possível verificar atualizações.\n${res.error}`, 'error');
+    if (!res.hasUpdate) return toast(`Você já está na versão mais recente (v${res.current}).`);
+    showUpdate(res);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+  }
+}
+
+function showUpdate(info) {
+  $('#upd-current').textContent = 'v' + info.current;
+  $('#upd-latest').textContent = 'v' + info.latest;
+
+  // Notas da release (sem a tabela de downloads padrão)
+  const notes = info.notes.split(/^## Downloads/m)[0].trim();
+  $('#upd-notes').textContent = notes;
+  $('#upd-notes').classList.toggle('hidden', !notes);
+
+  const box = $('#upd-assets');
+  box.innerHTML = '';
+  info.assets.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn' + (i === 0 ? ' primary' : '');
+    b.textContent = `Baixar ${a.label}`;
+    const size = formatSize(a.size);
+    if (size) b.title = `${a.name} · ${size}`;
+    b.onclick = () => api.openUpdate(a.url);
+    box.appendChild(b);
+  });
+  if (!info.assets.length) {
+    const p = document.createElement('p');
+    p.className = 'muted small';
+    p.textContent = 'Nenhum arquivo para o seu sistema nesta versão — veja a página da release.';
+    box.appendChild(p);
+  }
+
+  $('#upd-page').onclick = () => api.openUpdate(info.page);
+  $('#dlg-update').showModal();
+}
+
 $('#btn-add').onclick = () => (state.tab === 'games' ? openGame() : openEmu());
 
 // ---------------------------------------------------------------------------

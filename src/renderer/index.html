@@ -33,6 +33,10 @@
       </select>
       <button id="btn-view" class="icon-btn" title="Alternar grade/lista"></button>
       <input id="size" type="range" min="130" max="280" step="10" title="Tamanho das capas" />
+      <button id="btn-update" class="btn update-btn" title="Verificar se há atualização">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+        <span>Verificar se há atualização</span>
+      </button>
       <button id="btn-theme" class="icon-btn" title="Alternar tema claro/escuro">
         <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
       </button>
@@ -152,6 +156,24 @@
         <button type="submit" class="btn primary" id="emu-submit">Salvar</button>
       </footer>
       <p class="muted small data-dir" id="data-dir"></p>
+    </form>
+  </dialog>
+
+  <!-- Modal: atualização disponível -->
+  <dialog id="dlg-update" class="modal">
+    <form method="dialog">
+      <h2>Nova versão disponível 🎉</h2>
+      <p class="update-versions">
+        Você está na <b id="upd-current"></b> — a mais recente é a <b id="upd-latest"></b>.
+      </p>
+      <pre id="upd-notes" class="update-notes hidden"></pre>
+      <p class="muted small">Baixar para o seu sistema:</p>
+      <div id="upd-assets" class="update-assets"></div>
+      <footer>
+        <button type="button" class="btn ghost" id="upd-page">Ver no GitHub</button>
+        <span class="spacer"></span>
+        <button type="submit" class="btn ghost">Fechar</button>
+      </footer>
     </form>
   </dialog>
 

@@ -519,3 +519,25 @@ input[type=range] { accent-color: var(--accent); width: 90px; }
   .game-form { grid-template-columns: 1fr; }
   .cover-pick { max-width: 170px; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Atualizações                                                        */
+/* ------------------------------------------------------------------ */
+.update-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.update-btn svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.update-btn.loading { opacity: .7; cursor: progress; }
+.update-btn.loading svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 1100px) { .update-btn span { display: none; } }
+
+#dlg-update { width: min(520px, calc(100vw - 32px)); }
+.update-versions { margin: 0 0 14px; }
+.update-notes {
+  max-height: 220px; overflow: auto; margin: 0 0 14px;
+  padding: 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-2); font-family: inherit; font-size: 13px; line-height: 1.5; white-space: pre-wrap;
+}
+.update-assets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
