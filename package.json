@@ -1,0 +1,70 @@
+{
+  "name": "arcadia",
+  "productName": "Arcadia",
+  "version": "1.0.0",
+  "description": "Launcher de jogos e emuladores em um só lugar",
+  "desktopName": "arcadia.desktop",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.arcadia.launcher",
+    "productName": "Arcadia",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Game",
+      "maintainer": "Jefferson Goncalves",
+      "artifactName": "Arcadia-${version}-linux-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.games",
+      "artifactName": "Arcadia-${version}-mac-${arch}.${ext}"
+    },
+    "artifactName": "Arcadia-${version}-${os}-${arch}.${ext}",
+    "nsis": {
+      "artifactName": "Arcadia-${version}-windows-setup.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "Arcadia-${version}-windows-portable.${ext}"
+    },
+    "publish": null
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  },
+  "author": "Jefferson Goncalves",
+  "homepage": "https://github.com/SEU_USUARIO/arcadia"
+}

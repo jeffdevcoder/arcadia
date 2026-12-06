@@ -1,0 +1,86 @@
+name: Release
+
+# Cria uma release ao enviar uma tag de versão:
+#   git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: --linux
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar executáveis
+        run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          # sem certificado de assinatura (macOS/Windows)
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arcadia-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.exe
+            dist/*.dmg
+
+  release:
+    name: Publicar release
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+          body: |
+            ## Downloads
+
+            | Sistema | Arquivo |
+            |---|---|
+            | **Windows** | `*-windows-setup.exe` (instalador) ou `*-windows-portable.exe` (sem instalar) |
+            | **Linux** | `*.AppImage` (qualquer distro) ou `*.deb` (Ubuntu/Debian) |
+            | **macOS** | `*-mac-arm64.dmg` (Apple Silicon M1/M2/M3…) ou `*-mac-x64.dmg` (Intel) |
+
+            **Linux:** no **Ubuntu 24.04 ou mais novo, use o `.deb`** (o AppImage é bloqueado pelas
+            regras de segurança dessas versões). Em outras distros, o AppImage precisa de permissão de
+            execução (`chmod +x Arcadia-*.AppImage`) e do pacote FUSE 2 (`libfuse2`).
+
+            **macOS:** o app não é assinado pela Apple. Se aparecer "o app está danificado",
+            rode no Terminal: `xattr -cr /Applications/Arcadia.app`
+
+            **Windows:** o SmartScreen pode avisar sobre app desconhecido → "Mais informações" → "Executar assim mesmo".

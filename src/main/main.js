@@ -1,0 +1,272 @@
+const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+const { pathToFileURL } = require('url');
+
+// ---------------------------------------------------------------------------
+// Pasta de dados
+// Modo portátil: se existir uma pasta "arcadia-data" ao lado do executável,
+// tudo (biblioteca + capas) é salvo lá. Ótimo para levar num pendrive junto
+// com os emuladores. Caso contrário, usa a pasta padrão do usuário.
+// ---------------------------------------------------------------------------
+function resolveDataDir() {
+  const exeDir = process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(app.getPath('exe'));
+  const portable = path.join(exeDir, 'arcadia-data');
+  if (fs.existsSync(portable)) return portable;
+  return app.getPath('userData');
+}
+
+let DATA_DIR, LIB_FILE, COVERS_DIR;
+
+const DEFAULT_LIBRARY = {
+  version: 1,
+  settings: { theme: 'dark', sort: 'title', cardSize: 180 },
+  emulators: [],
+  games: []
+};
+
+function loadLibrary() {
+  try {
+    const raw = fs.readFileSync(LIB_FILE, 'utf8');
+    const lib = JSON.parse(raw);
+    return {
+      ...DEFAULT_LIBRARY,
+      ...lib,
+      settings: { ...DEFAULT_LIBRARY.settings, ...(lib.settings || {}) }
+    };
+  } catch {
+    return structuredClone(DEFAULT_LIBRARY);
+  }
+}
+
+function saveLibrary(lib) {
+  const tmp = LIB_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(lib, null, 2), 'utf8');
+  fs.renameSync(tmp, LIB_FILE);
+}
+
+// ---------------------------------------------------------------------------
+// Argumentos: divide um template tipo `-L "cores/x.so" -fullscreen "{rom}"`
+// respeitando aspas, e só DEPOIS substitui {rom}, para caminhos com espaço
+// funcionarem sem precisar escapar nada.
+// ---------------------------------------------------------------------------
+function splitArgs(str) {
+  const out = [];
+  let cur = '';
+  let quote = null;
+  let has = false;
+  for (const ch of str || '') {
+    if (quote) {
+      if (ch === quote) quote = null;
+      else cur += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      has = true;
+    } else if (/\s/.test(ch)) {
+      if (has || cur) out.push(cur);
+      cur = '';
+      has = false;
+    } else {
+      cur += ch;
+      has = true;
+    }
+  }
+  if (has || cur) out.push(cur);
+  return out;
+}
+
+function buildArgs(template, vars) {
+  return splitArgs(template).map((a) =>
+    a.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
+  );
+}
+
+function launch(exe, args) {
+  return new Promise((resolve) => {
+    if (!exe) return resolve({ ok: false, error: 'Executável não definido.' });
+
+    let cmd = exe;
+    let cmdArgs = args;
+
+    // macOS: bundles .app são abertos via `open`
+    if (process.platform === 'darwin' && exe.endsWith('.app')) {
+      cmd = 'open';
+      cmdArgs = ['-a', exe, '--args', ...args];
+    } else if (!fs.existsSync(exe)) {
+      return resolve({ ok: false, error: `Arquivo não encontrado:\n${exe}` });
+    }
+
+    let child;
+    try {
+      child = spawn(cmd, cmdArgs, {
+        cwd: exe.endsWith('.app') ? undefined : path.dirname(exe),
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: false
+      });
+    } catch (err) {
+      return resolve({ ok: false, error: err.message });
+    }
+
+    let done = false;
+    child.once('error', (err) => {
+      if (done) return;
+      done = true;
+      const hint =
+        err.code === 'EACCES'
+          ? '\nSem permissão de execução (no Linux: chmod +x no arquivo).'
+          : '';
+      resolve({ ok: false, error: err.message + hint });
+    });
+    child.once('spawn', () => {
+      if (done) return;
+      done = true;
+      child.unref();
+      resolve({ ok: true });
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Janela
+// ---------------------------------------------------------------------------
+function createWindow() {
+  // Ícone da janela/barra de tarefas (usado em dev e no Linux)
+  const iconPath = path.join(__dirname, '..', 'renderer', 'assets', 'icon.png');
+  const win = new BrowserWindow({
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    width: 1280,
+    height: 800,
+    minWidth: 720,
+    minHeight: 480,
+    backgroundColor: '#000000',
+    title: 'Arcadia',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  win.setMenuBarVisibility(false);
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+
+  // Links externos abrem no navegador
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  // F11 = tela cheia
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11') {
+      win.setFullScreen(!win.isFullScreen());
+      e.preventDefault();
+    }
+  });
+}
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'cover', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+]);
+
+app.whenReady().then(() => {
+  DATA_DIR = resolveDataDir();
+  LIB_FILE = path.join(DATA_DIR, 'library.json');
+  COVERS_DIR = path.join(DATA_DIR, 'covers');
+  fs.mkdirSync(COVERS_DIR, { recursive: true });
+
+  // cover://img/<arquivo> -> arquivo da pasta de capas
+  protocol.handle('cover', (req) => {
+    const name = path.basename(decodeURIComponent(new URL(req.url).pathname));
+    return net.fetch(pathToFileURL(path.join(COVERS_DIR, name)).toString());
+  });
+
+  registerIpc();
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+// ---------------------------------------------------------------------------
+// IPC
+// ---------------------------------------------------------------------------
+function registerIpc() {
+  ipcMain.handle('library:load', () => loadLibrary());
+
+  ipcMain.handle('library:save', (_e, lib) => {
+    saveLibrary(lib);
+    return true;
+  });
+
+  ipcMain.handle('info', () => ({
+    platform: process.platform,
+    dataDir: DATA_DIR
+  }));
+
+  ipcMain.handle('dialog:pickFile', async (e, opts = {}) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const props = ['openFile'];
+    if (process.platform === 'darwin') props.push('treatPackageAsDirectory');
+    const res = await dialog.showOpenDialog(win, {
+      title: opts.title || 'Selecionar arquivo',
+      properties: opts.multi ? [...props, 'multiSelections'] : props,
+      filters: opts.filters
+    });
+    if (res.canceled || !res.filePaths.length) return null;
+    return opts.multi ? res.filePaths : res.filePaths[0];
+  });
+
+  // Copia a imagem escolhida para a pasta de capas e devolve o nome do arquivo
+  ipcMain.handle('cover:import', (_e, srcPath) => {
+    if (!srcPath || !fs.existsSync(srcPath)) return null;
+    const ext = path.extname(srcPath).toLowerCase() || '.png';
+    const name = crypto.randomBytes(8).toString('hex') + ext;
+    fs.copyFileSync(srcPath, path.join(COVERS_DIR, name));
+    return name;
+  });
+
+  ipcMain.handle('cover:delete', (_e, name) => {
+    if (!name) return;
+    const p = path.join(COVERS_DIR, path.basename(name));
+    fs.rm(p, { force: true }, () => {});
+  });
+
+  ipcMain.handle('game:launch', async (_e, gameId) => {
+    const lib = loadLibrary();
+    const game = lib.games.find((g) => g.id === gameId);
+    if (!game) return { ok: false, error: 'Jogo não encontrado.' };
+
+    let result;
+    if (game.type === 'native') {
+      result = await launch(game.path, buildArgs(game.args || '', { rom: game.path }));
+    } else {
+      const emu = lib.emulators.find((x) => x.id === game.emulatorId);
+      if (!emu) return { ok: false, error: 'Emulador deste jogo não foi configurado.' };
+      if (!fs.existsSync(game.path)) {
+        return { ok: false, error: `ROM não encontrada:\n${game.path}` };
+      }
+      const template = (game.args && game.args.trim()) || emu.args || '"{rom}"';
+      result = await launch(emu.path, buildArgs(template, { rom: game.path }));
+    }
+
+    if (result.ok) {
+      game.lastPlayed = Date.now();
+      game.playCount = (game.playCount || 0) + 1;
+      saveLibrary(lib);
+    }
+    return result;
+  });
+
+  ipcMain.handle('path:reveal', (_e, p) => {
+    if (p) shell.showItemInFolder(p);
+  });
+}
