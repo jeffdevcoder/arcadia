@@ -136,6 +136,30 @@ input[type=range] { accent-color: var(--accent); width: 90px; }
   letter-spacing: .3em;
   font-size: 15px;
 }
+/* Abas Jogos / Emuladores */
+.tabs {
+  display: flex;
+  gap: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+}
+.tab {
+  background: none;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tab:hover { color: var(--text); }
+.tab.active { background: var(--accent); color: var(--accent-text); }
+.tab .n { font-weight: 500; opacity: .6; margin-left: 2px; font-size: 12px; }
+
 .search {
   flex: 1;
   max-width: 420px;
@@ -146,15 +170,19 @@ input[type=range] { accent-color: var(--accent); width: 90px; }
 .search svg { position: absolute; left: 10px; color: var(--muted); }
 .search input { padding-left: 34px !important; }
 .actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.actions select { width: auto; }
+.actions select { width: auto; height: 36px; padding-block: 0; }
 
 .filters {
   display: flex;
+  align-items: center;
   gap: 8px;
   padding: 12px 24px 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
+.filters:empty { display: none; }
+.chip-group { display: flex; gap: 8px; }
+.chip-sep { width: 1px; align-self: stretch; background: var(--border); margin: 2px 4px; flex: none; }
 .chip {
   border: 1px solid var(--border);
   background: transparent;
@@ -273,6 +301,55 @@ input[type=range] { accent-color: var(--accent); width: 90px; }
   color: var(--muted);
   margin-top: 3px;
 }
+/* Emuladores: capa quadrada (ícone / logo do emulador) */
+.grid.emus .card .cover { aspect-ratio: 1; }
+.grid.emus .card img { object-fit: contain; padding: 12%; }
+
+.card .extra { display: none; }
+
+/* ------------------------------------------------------------------ */
+/* Modo lista                                                          */
+/* ------------------------------------------------------------------ */
+.grid.list {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.grid.list .card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid transparent;
+}
+.grid.list .card .cover {
+  width: 44px;
+  flex: none;
+  border-radius: 6px;
+  transform: none !important;
+  box-shadow: none !important;
+}
+.grid.list.emus .card .cover { width: 44px; }
+.grid.list .card .placeholder { font-size: 14px; }
+.grid.list .card .play { display: none; }
+.grid.list .card .meta { padding: 0; flex: 1; min-width: 0; }
+.grid.list .card .title { -webkit-line-clamp: 1; font-size: 15px; }
+.grid.list .card .extra {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.grid.list .card .more { position: static; opacity: .5; background: transparent; }
+.grid.list .card:hover,
+.grid.list .card:focus,
+.grid.list .card.selected {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+.grid.list .card.selected { border-color: var(--focus); }
+.grid.list .card:hover .more,
+.grid.list .card.selected .more { opacity: 1; }
+
 .card.launching .cover { animation: pulse .6s ease 2; }
 @keyframes pulse { 50% { transform: scale(.96); } }
 
@@ -354,6 +431,9 @@ input[type=range] { accent-color: var(--accent); width: 90px; }
   overflow: hidden;
 }
 .cover-preview img { width: 100%; height: 100%; object-fit: cover; }
+.cover-preview.square { aspect-ratio: 1; }
+.cover-preview.square img { object-fit: contain; padding: 10%; }
+.data-dir { margin: 12px 0 0; word-break: break-all; }
 .cover-pick .row { display: flex; gap: 6px; }
 .cover-pick .row .btn { flex: 1; }
 
@@ -381,28 +461,9 @@ input[type=range] { accent-color: var(--accent); width: 90px; }
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
-.emu-list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 20px; }
-.emu-item {
-  display: flex; align-items: center; gap: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-.emu-item .info { flex: 1; min-width: 0; }
-.emu-item .name { font-weight: 600; }
-.emu-item .path { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.emu-item .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
-
-.emu-form {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px !important;
-}
 .presets { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 6px; }
 .presets #presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .presets .chip { font-size: 12px; padding: 3px 9px; }
-.close-row { margin-top: 18px !important; }
 
 /* ------------------------------------------------------------------ */
 /* Menu de contexto / toasts                                           */
@@ -453,6 +514,7 @@ input[type=range] { accent-color: var(--accent); width: 90px; }
 @media (max-width: 860px) {
   .topbar { flex-wrap: wrap; }
   .search { order: 3; max-width: none; flex-basis: 100%; }
+  .grid.list .card .extra { display: none; }
   #size { display: none; }
   .game-form { grid-template-columns: 1fr; }
   .cover-pick { max-width: 170px; }

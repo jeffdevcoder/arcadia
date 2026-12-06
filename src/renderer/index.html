@@ -14,6 +14,11 @@
       <span id="brand-text">ARCADIA</span>
     </div>
 
+    <nav class="tabs" role="tablist">
+      <button class="tab active" role="tab" data-tab="games">Jogos <span class="n" id="n-games"></span></button>
+      <button class="tab" role="tab" data-tab="emus">Emuladores <span class="n" id="n-emus"></span></button>
+    </nav>
+
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="search" type="search" placeholder="Buscar jogo…  ( / )" autocomplete="off" />
@@ -26,11 +31,11 @@
         <option value="added">Adicionados recentemente</option>
         <option value="platform">Plataforma</option>
       </select>
+      <button id="btn-view" class="icon-btn" title="Alternar grade/lista"></button>
       <input id="size" type="range" min="130" max="280" step="10" title="Tamanho das capas" />
       <button id="btn-theme" class="icon-btn" title="Alternar tema claro/escuro">
         <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
       </button>
-      <button id="btn-emus" class="btn">Emuladores</button>
       <button id="btn-add" class="btn primary">+ Jogo</button>
     </div>
   </header>
@@ -41,7 +46,7 @@
 
   <section id="empty" class="empty hidden"></section>
 
-  <div id="drop" class="drop hidden"><div>Solte a ROM / executável para adicionar</div></div>
+  <div id="drop" class="drop hidden"><div id="drop-text">Solte a ROM / executável para adicionar</div></div>
 
   <!-- Modal: jogo -->
   <dialog id="dlg-game" class="modal">
@@ -96,64 +101,63 @@
     </form>
   </dialog>
 
-  <!-- Modal: emuladores -->
-  <dialog id="dlg-emus" class="modal wide">
-    <div class="emus-wrap">
-      <h2>Emuladores</h2>
-      <p class="muted">Cadastre cada emulador uma vez. Depois é só associar os jogos a ele.</p>
-      <div id="emu-list" class="emu-list"></div>
+  <!-- Modal: emulador -->
+  <dialog id="dlg-emu" class="modal">
+    <form method="dialog" id="form-emu">
+      <h2 id="emu-dlg-title">Adicionar emulador</h2>
 
-      <form id="form-emu" class="emu-form">
-        <h3 id="emu-form-title">Novo emulador</h3>
-        <div class="grid2">
-          <label>Nome
-            <input name="name" required placeholder="Ex.: PCSX2" />
-          </label>
-          <label>Plataforma
-            <input name="platform" required placeholder="Ex.: PlayStation 2" list="platforms" />
-          </label>
-        </div>
-        <label>Executável do emulador
-          <div class="file-input">
-            <input name="path" required placeholder="/caminho/do/emulador" />
-            <button type="button" class="btn small" id="emu-path-choose">Procurar…</button>
+      <div class="game-form">
+        <div class="cover-pick">
+          <div id="emu-cover-preview" class="cover-preview square"></div>
+          <div class="row">
+            <button type="button" class="btn small" id="emu-cover-choose">Escolher capa</button>
+            <button type="button" class="btn small ghost" id="emu-cover-clear">Remover</button>
           </div>
-        </label>
-        <div class="grid2">
-          <label>Argumentos
-            <input name="args" placeholder='"{rom}"' />
-          </label>
-          <label>Extensões de ROM
-            <input name="extensions" placeholder="iso, chd, bin" />
-          </label>
         </div>
-        <div class="presets">
-          <span class="muted">Modelos:</span>
-          <div id="presets"></div>
-        </div>
-        <footer>
-          <button type="button" class="btn ghost hidden" id="emu-cancel-edit">Cancelar edição</button>
-          <span class="spacer"></span>
-          <button type="submit" class="btn primary" id="emu-submit">Adicionar emulador</button>
-        </footer>
-      </form>
 
-      <footer class="close-row">
-        <span class="muted small" id="data-dir"></span>
+        <div class="fields">
+          <div class="grid2">
+            <label>Nome
+              <input name="name" required placeholder="Ex.: PCSX2" />
+            </label>
+            <label>Plataforma
+              <input name="platform" required placeholder="Ex.: PlayStation 2" list="platforms" />
+            </label>
+          </div>
+          <label>Executável do emulador
+            <div class="file-input">
+              <input name="path" required placeholder="/caminho/do/emulador" />
+              <button type="button" class="btn small" id="emu-path-choose">Procurar…</button>
+            </div>
+          </label>
+          <div class="grid2">
+            <label>Argumentos
+              <input name="args" placeholder='"{rom}"' />
+            </label>
+            <label>Extensões de ROM
+              <input name="extensions" placeholder="iso, chd, bin" />
+            </label>
+          </div>
+          <div class="presets" id="presets-row">
+            <span class="muted">Modelos:</span>
+            <div id="presets"></div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        <button type="button" class="btn danger ghost" id="emu-delete">Excluir</button>
         <span class="spacer"></span>
-        <button type="button" class="btn" id="emus-close">Fechar</button>
+        <button type="button" class="btn ghost" id="emu-cancel">Cancelar</button>
+        <button type="submit" class="btn primary" id="emu-submit">Salvar</button>
       </footer>
-    </div>
+      <p class="muted small data-dir" id="data-dir"></p>
+    </form>
   </dialog>
 
   <datalist id="platforms"></datalist>
 
-  <div id="ctx" class="ctx hidden">
-    <button data-act="play">▶ Jogar</button>
-    <button data-act="edit">Editar</button>
-    <button data-act="reveal">Abrir pasta</button>
-    <button data-act="delete" class="danger">Excluir</button>
-  </div>
+  <div id="ctx" class="ctx hidden"></div>
 
   <div id="toasts" class="toasts"></div>
 

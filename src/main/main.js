@@ -22,7 +22,7 @@ let DATA_DIR, LIB_FILE, COVERS_DIR;
 
 const DEFAULT_LIBRARY = {
   version: 1,
-  settings: { theme: 'dark', sort: 'title', cardSize: 180 },
+  settings: { theme: 'dark', sort: 'title', cardSize: 180, view: 'grid', tab: 'games' },
   emulators: [],
   games: []
 };
@@ -264,6 +264,14 @@ function registerIpc() {
       saveLibrary(lib);
     }
     return result;
+  });
+
+  // Abre o emulador sozinho (sem ROM), para configurar ou jogar pelo menu dele
+  ipcMain.handle('emu:launch', async (_e, emuId) => {
+    const lib = loadLibrary();
+    const emu = lib.emulators.find((x) => x.id === emuId);
+    if (!emu) return { ok: false, error: 'Emulador não encontrado.' };
+    return launch(emu.path, []);
   });
 
   ipcMain.handle('path:reveal', (_e, p) => {

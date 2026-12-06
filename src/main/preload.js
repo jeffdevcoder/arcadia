@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('arcadia', {
   importCover: (srcPath) => ipcRenderer.invoke('cover:import', srcPath),
   deleteCover: (name) => ipcRenderer.invoke('cover:delete', name),
   launchGame: (id) => ipcRenderer.invoke('game:launch', id),
+  launchEmulator: (id) => ipcRenderer.invoke('emu:launch', id),
   reveal: (p) => ipcRenderer.invoke('path:reveal', p),
   // caminho real de um arquivo arrastado para a janela
   pathForFile: (file) => webUtils.getPathForFile(file)
